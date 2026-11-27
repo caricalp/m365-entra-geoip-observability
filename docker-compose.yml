@@ -1,0 +1,29 @@
+services:
+  mock-m365:
+    build: ./src/mock-api
+    container_name: mock-m365
+    ports:
+      - "8080:8080"
+    environment:
+      MOCK_TENANT_ID: tenant-de-teste
+      MOCK_CLIENT_ID: client-de-teste
+      MOCK_CLIENT_SECRET: segredo-de-teste
+      MOCK_EVENTOS_POR_BLOB: "35"
+      MOCK_HOST_PUBLICO: mock-m365:8080
+    restart: unless-stopped
+
+  m365-exporter:
+    build:
+      context: .
+      dockerfile: ./src/exporter/Dockerfile
+    container_name: m365-exporter
+    depends_on:
+      - mock-m365
+    ports:
+      - "9115:9115"
+    environment:
+      MOCK_BASE_URL: http://mock-m365:8080
+      USE_REAL_AZURE: "false"
+      EXPORTER_PORT: "9115"
+      SCRAPE_INTERVAL: "30"
+    restart: unless-stopped

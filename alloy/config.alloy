@@ -1,0 +1,62 @@
+// ============================================================================
+// Grafana Alloy — Pipeline de Ingestão M365 Entra ID (GeoIP) -> Grafana Cloud
+// ============================================================================
+
+loki.write "grafana_cloud" {
+  endpoint {
+    url = sys.env("LOKI_CLOUD_URL") // ex: https://logs-prod-024.grafana.net/loki/api/v1/push
+    basic_auth {
+      username = sys.env("LOKI_CLOUD_USER")
+      password = sys.env("LOKI_CLOUD_TOKEN")
+    }
+  }
+}
+
+loki.source.api "m365_audit_receiver" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port    = 9999
+  }
+  forward_to = [loki.process.m365_geoip.receiver]
+}
+
+loki.process "m365_geoip" {
+  stage.json {
+    expressions = {
+      operation     = "Operation",
+      workload      = "Workload",
+      result        = "ResultStatus",
+      creation_time = "CreationTime",
+      country       = "Country",
+      city          = "City",
+      latitude      = "Latitude",
+      longitude     = "Longitude",
+      error_number  = "ErrorNumber",
+    }
+  }
+
+  stage.labels {
+    values = {
+      operation = "",
+      workload  = "",
+      result    = "",
+      country   = "",
+    }
+  }
+
+  stage.timestamp {
+    source   = "creation_time"
+    format   = "2006-01-02T15:04:05"
+    location = "UTC"
+  }
+
+  stage.static_labels {
+    values = {
+      job      = "m365-audit",
+      ambiente = "lab",
+      origem   = "m365-entra-id",
+    }
+  }
+
+  forward_to = [loki.write.grafana_cloud.receiver]
+}
